@@ -1,3 +1,14 @@
+import { ACTOR_ANIMATION_SHEETS } from './ActorAnimationArt';
+import { WORLD_EXPANSION_SHEETS } from './WorldExpansionArt';
+import { SKILL_ART_SHEETS } from './SkillArtManifest';
+import { CLERIC_SPELL_ART_SHEETS } from './ClericSpellArt';
+import { COMPANION_ART_SHEETS } from './CompanionArt';
+import { PVE_ART_SHEETS } from './PveArt';
+import { CHAPTER_ART_SHEETS } from './ChapterArt';
+import { CHAPTER_NPC_MOTION_SHEETS } from './ChapterNpcMotion';
+import { CHAPTER_ENEMY_MOTION_SHEETS } from './ChapterEnemyMotion';
+import { MOTION_FINISH_SHEETS } from './MotionFinishArt';
+
 /**
  * AI-assisted raster assets and the existing gameplay texture contract.
  * All source sheets are divided into explicit, equal-sized cells. Native sizes
@@ -9,8 +20,8 @@ export interface RasterArtFrame {
   row: number;
   width: number;
   height: number;
-  state?: 'static' | 'idle' | 'walk' | 'attack' | 'blink';
-  direction?: 'down' | 'right';
+  state?: 'static' | 'idle' | 'walk' | 'attack' | 'blink' | 'hurt' | 'death' | 'gesture';
+  direction?: 'down' | 'right' | 'up';
   stateFrame?: number;
   /** Frames in one animation share a scale so limbs cannot resize the body. */
   scaleGroup?: string;
@@ -22,6 +33,8 @@ export interface RasterArtFrame {
   tile?: boolean;
   /** Palette snapping defaults to true; used by prepared palette-exact PNGs. */
   paletteSnap?: boolean;
+  /** Prepared native pixels keep their authored canvas and ground padding. */
+  nativeFrame?: boolean;
 }
 
 export interface RasterArtSheet {
@@ -30,6 +43,8 @@ export interface RasterArtSheet {
   columns: number;
   rows: number;
   frames: readonly RasterArtFrame[];
+  /** Older source definitions retain their own measured crops/native sizes. */
+  fallbacks?: readonly RasterArtSheet[];
   /** Runtime timing contract, independent from the visual source image. */
   animation?: { walkFps: number; walkCycle?: readonly string[]; attackHitFrame?: number; damageTiming?: 'scene-logic'; blinkIntervalSeconds?: number; blinkFrameSeconds?: number };
 }
@@ -87,7 +102,7 @@ const npcFrames = (role: string, row: number): RasterArtFrame[] =>
   }));
 const itemRows = [0, 335, 638, 920, 1254];
 
-export const WORLD_ART_SHEETS: readonly RasterArtSheet[] = [{
+export const LEGACY_WORLD_ART_SHEETS: readonly RasterArtSheet[] = [{
   id: 'world-props-v1',
   path: 'assets/atlases/world_props_v1.png',
   columns: 4,
@@ -160,3 +175,50 @@ export const WORLD_ART_SHEETS: readonly RasterArtSheet[] = [{
     };
   }),
 }];
+
+/** Forge finishing happens offline. These 128 px packing cells contain the
+ * original native canvases, not 128 px objects stretched into gameplay. */
+const forgeProps = (legacy: RasterArtSheet): RasterArtSheet => ({
+  id: 'world-props-forge-v2', path: 'assets/atlases/world_props_forge_v2.png',
+  columns: 4, rows: 4, fallbacks: [legacy],
+  frames: legacy.frames.map((frame, index) => ({
+    key: frame.key, column: index % 4, row: Math.floor(index / 4),
+    width: frame.width, height: frame.height, state: 'static', stateFrame: 0,
+    nativeFrame: true, paletteSnap: false, bottomPadding: 1,
+    sourceRect: { x: (index % 4) / 4, y: Math.floor(index / 4) / 4,
+      width: frame.width / 512, height: frame.height / 512 },
+  })),
+});
+
+const forgeIcons = (legacy: RasterArtSheet): RasterArtSheet => ({
+  id: 'item-icons-forge-v2', path: 'assets/atlases/item_icons_forge_v2.png',
+  columns: 4, rows: 5, fallbacks: [legacy],
+  frames: [
+    'ore', 'herb', 'wood', 'fang',
+    'moon-shard', 'sword', 'staff', 'armor',
+    'hp-potion', 'mp-potion', 'bow', 'focus',
+    'copper', 'silver', 'gold', 'pickaxe',
+    'chest', 'lootbag', 'quest-scroll', 'moon-crest',
+  ].map((id, index) => ({
+    key: `item-${id}`, column: index % 4, row: Math.floor(index / 4), width: 32, height: 32,
+    state: 'static', stateFrame: 0, nativeFrame: true, paletteSnap: false,
+  })),
+});
+
+const PRIMARY_WORLD_ART_SHEETS: readonly RasterArtSheet[] = LEGACY_WORLD_ART_SHEETS.map(sheet =>
+  sheet.id === 'world-props-v1' ? forgeProps(sheet)
+    : sheet.id === 'terrain-tiles-v1' ? {
+      ...sheet, id: 'terrain-tiles-forge-v2', path: 'assets/atlases/terrain_tiles_forge_v2.png',
+      frames: sheet.frames.map(frame => ({ ...frame, nativeFrame: true, paletteSnap: false })), fallbacks: [sheet],
+    } : sheet.id === 'item-icons-v1' ? forgeIcons(sheet) : sheet);
+
+export const WORLD_ART_SHEETS: readonly RasterArtSheet[] = [
+  ...PRIMARY_WORLD_ART_SHEETS, ...ACTOR_ANIMATION_SHEETS, ...WORLD_EXPANSION_SHEETS, ...SKILL_ART_SHEETS,
+  ...CLERIC_SPELL_ART_SHEETS,
+  ...COMPANION_ART_SHEETS,
+  ...PVE_ART_SHEETS,
+  ...CHAPTER_ART_SHEETS,
+  ...CHAPTER_NPC_MOTION_SHEETS,
+  ...CHAPTER_ENEMY_MOTION_SHEETS,
+  ...MOTION_FINISH_SHEETS,
+];

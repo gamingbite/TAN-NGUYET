@@ -2,6 +2,9 @@ import type Phaser from 'phaser';
 import type { CharacterAppearance, ClassId } from '../model/types';
 import { createRasterPlayerTexture } from './PlayerArt';
 import type { PlayerAnimationPose } from './PlayerAnimation';
+import { paintNativeBow } from './ArcherEquipment';
+import { paintClericFocus } from './ClericEquipment';
+import { armorAppearanceId, type ArmorAppearance } from './ArmorAppearance';
 
 // All art is drawn locally from integer pixel shapes. No downloaded assets,
 // random terrain or network requests are required to reproduce the demo.
@@ -491,9 +494,12 @@ const PLAYER_COLORS: Record<ClassId, { coat: number; trim: number }> = {
   civilian: { coat: 0x7f7751, trim: 0xbbac7d },
   swordsman: { coat: 0x536b71, trim: 0xd2b77c },
   mage: { coat: 0x6f537c, trim: 0xb2b0ce },
+  archer: { coat: 0x456b48, trim: 0xae7548 },
+  cleric: { coat: 0xe3d7b5, trim: 0x6a8b70 },
 };
 
-function paintPlayer(g: Graphics, appearance: CharacterAppearance, classId: ClassId, armored: boolean, armed: boolean, pose: PlayerPose = 'idle'): void {
+function paintPlayer(g: Graphics, appearance: CharacterAppearance, classId: ClassId, armor: ArmorAppearance, armed: boolean, pose: PlayerPose = 'idle'): void {
+  const armorId = armorAppearanceId(armor), armored = armorId !== null, ward = armorId === 'ward-armor';
   const skin = colorValue(appearance.skinColor, 0xc89e7c);
   const hair = colorValue(appearance.hairColor, 0x554133);
   const classColors = PLAYER_COLORS;
@@ -570,20 +576,22 @@ function paintPlayer(g: Graphics, appearance: CharacterAppearance, classId: Clas
     }
   }
   if (armored) {
-    draw(0x344851, 5, 14, 15, 11); draw(0x80959a, 7, 14, 11, 9);
-    draw(0xb8c5b6, 8, 15, 3, 7); draw(0x526b75, 14, 15, 3, 8);
+    draw(ward ? 0x4f3c66 : 0x344851, 5, 14, 15, 11); draw(ward ? 0x8b71a0 : 0x80959a, 7, 14, 11, 9);
+    draw(ward ? 0xe1c891 : 0xb8c5b6, 8, 15, 3, 7); draw(ward ? 0x6b4e82 : 0x526b75, 14, 15, 3, 8);
     draw(0xc6b27a, 6, 23, 13, 2); draw(0xe4cea0, 11, 23, 3, 2);
-    draw(0x6f858b, 4, 13, 5, 4); draw(0x6f858b, 17, 13, 5, 4);
+    draw(ward ? 0x9c83ad : 0x6f858b, 4, 13, 5, 4); draw(ward ? 0x9c83ad : 0x6f858b, 17, 13, 5, 4);
     draw(0xb1beb1, 4, 13, 5, 1); draw(0xb1beb1, 17, 13, 5, 1);
+    if (ward) { draw(0xe1c891, 12, 16, 1, 5); draw(0xe1c891, 10, 18, 5, 1); }
   }
   if (pose === 'attack' && !armed) {
     draw(skin, 4, 24, 4, 3); draw(skin, 18, 16, 4, 3);
   }
 }
 
-function paintPlayerDirection(g: Graphics, appearance: CharacterAppearance, classId: ClassId, armored: boolean, armed: boolean, direction: ActorDirection, pose: PlayerPose): void {
+function paintPlayerDirection(g: Graphics, appearance: CharacterAppearance, classId: ClassId, armor: ArmorAppearance, armed: boolean, direction: ActorDirection, pose: PlayerPose): void {
+  const armorId = armorAppearanceId(armor), armored = armorId !== null, ward = armorId === 'ward-armor';
   if (direction === 'down') {
-    paintPlayer(g, appearance, classId, armored, armed, pose);
+    paintPlayer(g, appearance, classId, armorId, armed, pose);
     return;
   }
   const skin = colorValue(appearance.skinColor, 0xc89e7c);
@@ -633,11 +641,12 @@ function paintPlayerDirection(g: Graphics, appearance: CharacterAppearance, clas
       draw(shade(coat, .65), 6, 24, 13, 4); draw(trim, 7, 26, 11, 1);
     }
     if (armored) {
-      draw(0x344851, 5, 14, 15, 11); draw(0x637e86, 7, 14, 11, 9);
-      draw(0x93a7a6, 8, 15, 3, 7); draw(0x445f69, 14, 15, 3, 8);
-      draw(0x6f858b, 4, 13, 5, 4); draw(0x6f858b, 17, 13, 5, 4);
+      draw(ward ? 0x4f3c66 : 0x344851, 5, 14, 15, 11); draw(ward ? 0x8b71a0 : 0x637e86, 7, 14, 11, 9);
+      draw(ward ? 0xe1c891 : 0x93a7a6, 8, 15, 3, 7); draw(ward ? 0x6b4e82 : 0x445f69, 14, 15, 3, 8);
+      draw(ward ? 0x9c83ad : 0x6f858b, 4, 13, 5, 4); draw(ward ? 0x9c83ad : 0x6f858b, 17, 13, 5, 4);
       draw(0xb1beb1, 4, 13, 5, 1); draw(0xb1beb1, 17, 13, 5, 1);
       draw(0xc6b27a, 6, 23, 13, 2);
+      if (ward) { draw(0xe1c891, 12, 16, 1, 5); draw(0xe1c891, 10, 18, 5, 1); }
       if (appearance.hair === 'long') {
         draw(shade(hair, .65), 7, 12, 11, 9); draw(hair, 8, 12, 9, 8);
         draw(shade(hair, 1.15), 8, 12, 2, 7);
@@ -681,10 +690,11 @@ function paintPlayerDirection(g: Graphics, appearance: CharacterAppearance, clas
     draw(shade(coat, .7), 7, 24, 11, 4); draw(trim, right ? 16 : 7, 24, 2, 4);
   }
   if (armored) {
-    draw(0x344851, 6, 14, 13, 11); draw(0x80959a, 8, 14, 9, 9);
-    draw(0xb8c5b6, right ? 13 : 8, 15, 3, 7); draw(0x526b75, right ? 8 : 14, 15, 2, 8);
-    draw(0xc6b27a, 7, 23, 11, 2); draw(0x6f858b, nearArmX, 13, 5, 4);
+    draw(ward ? 0x4f3c66 : 0x344851, 6, 14, 13, 11); draw(ward ? 0x8b71a0 : 0x80959a, 8, 14, 9, 9);
+    draw(ward ? 0xe1c891 : 0xb8c5b6, right ? 13 : 8, 15, 3, 7); draw(ward ? 0x6b4e82 : 0x526b75, right ? 8 : 14, 15, 2, 8);
+    draw(0xc6b27a, 7, 23, 11, 2); draw(ward ? 0x9c83ad : 0x6f858b, nearArmX, 13, 5, 4);
     draw(0xb1beb1, nearArmX, 13, 5, 1);
+    if (ward) { draw(0xe1c891, 12, 16, 1, 5); draw(0xe1c891, 11, 18, 3, 1); }
   }
   draw(shade(skin, .65), faceX - 1, 4, 11, 11); draw(skin, faceX, 5, 9, 9);
   draw(shade(skin, 1.08), right ? faceX + 4 : faceX, 6, 4, 6);
@@ -737,17 +747,99 @@ function paintPlayerDirection(g: Graphics, appearance: CharacterAppearance, clas
   }
 }
 
-export function playerTextureKey(appearance: CharacterAppearance, classId: ClassId, armored: boolean, armed = true, direction: ActorDirection = 'down', pose: PlayerPose = 'idle'): string {
+/** Last-resort native art retains class and loadout if both raster sets fail.
+ * Its body uses the existing procedural poses; it is not a new B2 source. */
+function paintArcherFallback(g: Graphics, appearance: CharacterAppearance, armor: ArmorAppearance,
+  armed: boolean, direction: ActorDirection, pose: PlayerPose): void {
+  const armored = armorAppearanceId(armor) !== null;
+  paintPlayerDirection(g, appearance, 'archer', armor, false, direction, pose);
+  const dwarf = appearance.race === 'dwarf', profile = direction === 'left' || direction === 'right';
+  const draw = (color: number, x: number, y: number, w: number, h: number): void => {
+    const top = personY(y, dwarf);
+    rect(g, color, x + 4, top + (dwarf ? 9 : 5), w, Math.max(1, personY(y + h, dwarf) - top));
+  };
+  if (!armored) {
+    draw(0x493529, profile ? 9 : 8, 15, profile ? 7 : 9, 8);
+    draw(0x674533, profile ? 10 : 9, 15, profile ? 5 : 7, 7);
+    draw(0xae7548, 10, 16, 1, 5);
+  }
+  for (let step = 0; step < 7; step++) draw(step % 3 ? 0x674533 : 0xae7548, 8 + step, 15 + Math.floor(step / 2), 1, 1);
+  draw(0xd6ac59, 12, 15, 2, 2);
+  if (!armed) return;
+  const frame = Math.max(0, Math.min(3, Number(String(pose).match(/\d+$/)?.[0] ?? 1) - 1));
+  const attack = pose.startsWith('attack');
+  const grip = attack
+    ? direction === 'down' ? { x: 15, y: 28 } : direction === 'up' ? { x: 22, y: 19 }
+      : { x: direction === 'left' ? 9 : 22, y: 25 }
+    : { x: direction === 'right' || direction === 'up' ? 24 : 8, y: 27 };
+  const aim = attack
+    ? direction === 'up' ? { x: 0, y: -1 } : direction === 'down' ? { x: 0, y: 1 }
+      : { x: direction === 'left' ? -1 : 1, y: 0 }
+    : { x: direction === 'left' ? -1 : 1, y: .15 };
+  // A quiver is an equipment detail; there is no consumable-ammunition system.
+  draw(0x493529, direction === 'left' ? 18 : 3, 15, 3, 10);
+  draw(0xae7548, direction === 'left' ? 18 : 3, 16, 1, 8);
+  draw(0xe3d7b5, direction === 'left' ? 18 : 3, 12, 1, 4);
+  draw(0xe3d7b5, direction === 'left' ? 20 : 5, 13, 1, 4);
+  const skin = colorValue(appearance.skinColor, 0xc89e7c);
+  paintNativeBow((x, y, color) => rect(g, (color[0] << 16) | (color[1] << 8) | color[2], x, y, 1, 1),
+    32, 42, grip, aim, { halfLength: dwarf ? 6 : 7, draw: attack ? [1, .15, 0, 0][frame] : 0,
+      // Gameplay releases the projectile on the first attack tick.
+      arrow: false, handColor: [(skin >> 16) & 255, (skin >> 8) & 255, skin & 255] });
+}
+
+/** Distinct Cleric clothing and focus on the retained procedural body poses.
+ * This fallback is code-native art; the primary focus is a Forge-finished PNG. */
+function paintClericFallback(g: Graphics, appearance: CharacterAppearance, armor: ArmorAppearance,
+  armed: boolean, direction: ActorDirection, pose: PlayerPose): void {
+  const armored = armorAppearanceId(armor) !== null;
+  const attack = pose.startsWith('attack');
+  const bodyPose: PlayerPose = attack ? 'attack' : pose.startsWith('walk')
+    ? pose === 'walk1' || pose === 'walk3' ? 'walk1' : 'walk2' : 'idle';
+  paintPlayerDirection(g, appearance, 'cleric', armor, false, direction, bodyPose);
+  const dwarf = appearance.race === 'dwarf', profile = direction === 'left' || direction === 'right';
+  const draw = (color: number, x: number, y: number, w: number, h: number): void => {
+    const top = personY(y, dwarf);
+    rect(g, color, x + 4, top + (dwarf ? 9 : 5), w, Math.max(1, personY(y + h, dwarf) - top));
+  };
+  draw(0x6a8b70, profile ? 7 : 5, 14, profile ? 10 : 15, 2);
+  for (const x of profile ? [direction === 'right' ? 15 : 8] : [7, 16]) {
+    draw(0x536b56, x, 16, 2, 7); draw(0x8ca88a, x, 16, 1, 6); draw(0xd6ac59, x, 22, 2, 1);
+  }
+  draw(0xd6ac59, profile ? 12 : 11, 15, 2, 2);
+  if (!armored) {
+    draw(0xb4a784, profile ? 8 : 7, 24, profile ? 9 : 11, 2);
+    draw(0xe3d7b5, profile ? 9 : 8, 24, profile ? 7 : 9, 1);
+  }
+  if (!armed) return;
+  const frame = Math.max(0, Math.min(3, Number(String(pose).match(/\d+$/)?.[0] ?? 1) - 1));
+  const aim = direction === 'up' ? { x: 0, y: -1 } : direction === 'down' ? { x: 0, y: 1 }
+    : { x: direction === 'left' ? -1 : 1, y: 0 };
+  const extension = attack ? [4, 3, 2, 1][frame] : 0;
+  const grip = {
+    x: Math.round(Math.max(6, Math.min(25, (direction === 'right' ? 24 : direction === 'up' ? 8 : 11) + aim.x * extension))),
+    y: Math.round(Math.max(10, Math.min(34, (dwarf ? 27 : 28) + aim.y * extension))),
+  };
+  paintClericFocus((x, y, color) => rect(g, (color[0] << 16) | (color[1] << 8) | color[2], x, y, 1, 1),
+    32, 42, grip, { angle: attack ? (direction === 'left' ? -.18 : .18) : 0 });
+  const skin = colorValue(appearance.skinColor, 0xc89e7c);
+  rect(g, skin, grip.x, grip.y - 1, 1, 2);
+}
+
+export function playerTextureKey(appearance: CharacterAppearance, classId: ClassId, armor: ArmorAppearance, armed = true, direction: ActorDirection = 'down', pose: PlayerPose = 'idle'): string {
   const hair = colorValue(appearance.hairColor, 0x554133).toString(16).padStart(6, '0');
   const skin = colorValue(appearance.skinColor, 0xc89e7c).toString(16).padStart(6, '0');
-  const base = `player-${appearance.race}-${appearance.gender}-${appearance.hair}-${hair}-${skin}-${classId}-${armored ? 'armor' : 'cloth'}-${armed ? 'armed' : 'unarmed'}`;
+  const base = `player-${appearance.race}-${appearance.gender}-${appearance.hair}-${hair}-${skin}-${classId}-${armorAppearanceId(armor) ?? 'cloth'}-${armed ? 'armed' : 'unarmed'}`;
   return direction === 'down' && pose === 'idle' ? base : `${base}-${direction}-${pose}`;
 }
 
-export function generatePlayerTexture(scene: Phaser.Scene, appearance: CharacterAppearance, classId: ClassId, armored: boolean, armed = true, direction: ActorDirection = 'down', pose: PlayerPose = 'idle'): string {
+export function generatePlayerTexture(scene: Phaser.Scene, appearance: CharacterAppearance, classId: ClassId, armored: ArmorAppearance, armed = true, direction: ActorDirection = 'down', pose: PlayerPose = 'idle'): string {
   const key = playerTextureKey(appearance, classId, armored, armed, direction, pose);
   if (createRasterPlayerTexture(scene, key, appearance, classId, armored, armed, direction, pose)) return key;
-  makeTexture(scene, key, 32, 42, (g) => paintPlayerDirection(g, appearance, classId, armored, armed, direction, pose));
+  makeTexture(scene, key, 32, 42, (g) => classId === 'archer'
+    ? paintArcherFallback(g, appearance, armored, armed, direction, pose)
+    : classId === 'cleric' ? paintClericFallback(g, appearance, armored, armed, direction, pose)
+      : paintPlayerDirection(g, appearance, classId, armored, armed, direction, pose));
   return key;
 }
 
@@ -786,6 +878,16 @@ export function generateWorldTextures(scene: Phaser.Scene): void {
     rect(g, 0x5d4832, 3, 5, 12, 12); rect(g, 0xae8957, 5, 6, 8, 9);
     rect(g, 0xd5b475, 5, 6, 3, 8); rect(g, 0x776142, 6, 2, 6, 5);
     rect(g, 0xe0cf90, 5, 5, 8, 2); rect(g, 0xf2e0b5, 8, 9, 2, 3);
+  });
+  // The inventory uses the same native bow design as character equipment.
+  makeTexture(scene, 'item-bow', 32, 32, (g) => paintNativeBow(
+    (x, y, color) => rect(g, (color[0] << 16) | (color[1] << 8) | color[2], x, y, 1, 1),
+    32, 32, { x: 18, y: 16 }, { x: 1, y: -.35 }, { halfLength: 9, arrow: true }));
+  // Directional combat VFX; separate from the character equipment layer.
+  makeTexture(scene, 'arrow', 16, 6, (g) => {
+    rect(g, 0x253431, 1, 2, 13, 3); rect(g, 0xe4d1a0, 2, 3, 11, 1);
+    rect(g, 0xf0e8c9, 12, 2, 3, 3); rect(g, 0xf0e8c9, 14, 3, 2, 1);
+    rect(g, 0xb0c2a6, 0, 1, 4, 2); rect(g, 0xb0c2a6, 0, 4, 4, 2);
   });
   makeTexture(scene, 'projectile', 12, 12, (g) => {
     rect(g, 0x7898bc, 2, 2, 8, 8, .5); rect(g, 0x9cc2de, 3, 3, 6, 6);

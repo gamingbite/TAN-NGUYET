@@ -77,9 +77,12 @@ export function createVillageLife(scene: Phaser.Scene, zone: ZoneDefinition, ini
     const { x, y } = house;
     const variant = house.variant ?? 0;
     const image = scene.children.list.find(child => child.type === 'Image'
-      && (child as Phaser.GameObjects.Image).texture.key === 'house'
+      && ((child as Phaser.GameObjects.Image).texture.key === 'house'
+        || (child as Phaser.GameObjects.Image).texture.key.startsWith('house-'))
       && (child as Phaser.GameObjects.Image).x === x && (child as Phaser.GameObjects.Image).y === y) as Phaser.GameObjects.Image | undefined;
-    image?.setTint(HOUSE_TINTS[variant % HOUSE_TINTS.length]);
+    // Generated material variants carry their own palette. Keep the earlier
+    // tint treatment only when the original house texture is the fallback.
+    if (image?.texture.key === 'house') image.setTint(HOUSE_TINTS[variant % HOUSE_TINTS.length]);
 
     // Low-contrast courtyard and stepping stones are flat ground details.
     ground.fillStyle(0x171c2b, .22).fillEllipse(x, y + 37, 108, 17);
@@ -162,11 +165,30 @@ export function createVillageLife(scene: Phaser.Scene, zone: ZoneDefinition, ini
         puff.graphic.fillRect(puff.x + 1, puff.y - rise - 5, 4, 3);
       }
       for (const flag of banners) {
-        const sway = Math.round(Math.sin(elapsedSeconds * 2 + flag.x) * 2);
-        flag.graphic.clear().fillStyle(0x674533).fillRect(flag.x, flag.y - 29, 2, 30);
-        flag.graphic.fillStyle(flag.color).fillRect(flag.x + 2, flag.y - 27, 12, 10)
-          .fillTriangle(flag.x + 14, flag.y - 27, flag.x + 14, flag.y - 17, flag.x + 19 + sway, flag.y - 20);
-        flag.graphic.fillStyle(0xe3d7b5, .75).fillRect(flag.x + 5, flag.y - 25, 2, 6);
+        // Pole with a gold finial on a stone foot; the cloth ripples column by column, deeper towards the fly end.
+        const { graphic, x, y, color } = flag;
+        graphic.clear().fillStyle(0x171c2b).fillRect(x - 1, y - 31, 4, 32).fillRect(x - 3, y - 1, 8, 3);
+        graphic.fillStyle(0x674533).fillRect(x, y - 30, 2, 31).fillStyle(0xae7548).fillRect(x, y - 30, 1, 31);
+        graphic.fillStyle(0x586579).fillRect(x - 2, y, 6, 2).fillStyle(0xa0abb4).fillRect(x - 2, y, 6, 1);
+        graphic.fillStyle(0xd6ac59).fillRect(x, y - 33, 2, 2).fillStyle(0xf4d68e).fillRect(x, y - 33, 1, 1);
+        // Plain channel scaling keeps this module importable by node tests (no Phaser runtime import).
+        const scale = (factor: number): number => [16, 8, 0].reduce((sum, shift) =>
+          sum + (Math.min(255, Math.round(((color >> shift) & 255) * factor)) << shift), 0);
+        const light = scale(1.25), dark = scale(.72);
+        for (let column = 0; column < 16; column++) {
+          const wave = Math.sin(elapsedSeconds * 3.2 - column * .55 + x);
+          const offset = Math.round(wave * 1.4 * (column / 15));
+          const tail = column >= 13 ? column - 12 : 0; // swallowtail notch
+          const top = y - 28 + offset, height = 11;
+          graphic.fillStyle(0x171c2b).fillRect(x + 2 + column, top - 1, 1, height + 2);
+          graphic.fillStyle(wave > .35 ? light : wave < -.35 ? dark : color).fillRect(x + 2 + column, top, 1, height);
+          if (tail) graphic.fillStyle(0x171c2b).fillRect(x + 2 + column, top + 5 - Math.floor(tail / 2), 1, tail + 1);
+          if (column === 0) graphic.fillStyle(0xd6ac59).fillRect(x + 2, top, 1, height);
+          // Crescent emblem near the hoist.
+          if (column === 4 || column === 5) graphic.fillStyle(0xf4eed9).fillRect(x + 2 + column, top + 2, 1, 7);
+          if (column === 6 || column === 7) graphic.fillStyle(0xf4eed9).fillRect(x + 2 + column, top + (column === 6 ? 2 : 1), 1, column === 6 ? 2 : 1)
+            .fillRect(x + 2 + column, top + (column === 6 ? 7 : 9), 1, column === 6 ? 2 : 1);
+        }
       }
       const night = elapsedSeconds % BALANCE.dayLength >= BALANCE.dayLength * .65;
       for (const light of windows) light.setAlpha(night ? .2 : 0);

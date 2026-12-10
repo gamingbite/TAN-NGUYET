@@ -156,3 +156,58 @@ export function normalizeB2Body(image: CanvasImageSource, race: RaceId, directio
   context.drawImage(crop, 0, 0, crop.width, crop.height, 0, 0, width, height);
   return canvas;
 }
+
+/** Bodies normalized ahead of the game, from the same two PNG files per race
+ * that the game loads (same bytes, same decoder, same function above), so the
+ * pixels are identical. A race is only listed once BOTH of its sheets decoded;
+ * `null` records a pose with no body, exactly as normalizeB2Body reports it.
+ * The canvases are shared read-only bases: callers draw from them, never on them. */
+const prewarmed = new Map<RaceId, Map<string, HTMLCanvasElement | null>>();
+let prewarming: Promise<void> | undefined;
+let prewarmStopped = false;
+const prewarmKey = (direction: ActorDirection, pose: PlayerPose): string => `${direction}|${pose}`;
+const nextIdle = (): Promise<void> => new Promise(resolve => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 400 });
+  else setTimeout(resolve, 16);
+});
+
+/** Normalizing all 384 bodies costs about half a second of main-thread time.
+ * The title screen runs it in idle slices so "Bắt đầu"/"Tiếp tục" can reuse it.
+ * Never required: the game normalizes any pose that is not ready yet itself. */
+export function prewarmB2Bodies(): Promise<void> {
+  return prewarming ??= (async () => {
+    for (const race of B2_RACES) {
+      if (prewarmStopped) return;
+      try {
+        const body = new Image(), back = new Image();
+        body.src = b2PlayerPath(race); back.src = b2PlayerBackPath(race);
+        await Promise.all([body.decode(), back.decode()]);
+        const frames = new Map<string, HTMLCanvasElement | null>();
+        prewarmed.set(race, frames);
+        for (const direction of B2_DIRECTIONS) {
+          await nextIdle();
+          if (prewarmStopped) return;
+          for (const pose of PLAYER_ANIMATION_POSES) {
+            const key = prewarmKey(direction, pose);
+            if (!frames.has(key)) frames.set(key, normalizeB2Body(body, race, direction, pose, back) ?? null);
+          }
+        }
+      } catch { /* Missing/invalid art: the game keeps its own load and fallback path. */ }
+    }
+  })();
+}
+
+/** A body the title already normalized for this race (`null` = no body in
+ * that pose), or undefined when it is not prepared and must be computed. Only
+ * valid when the game holds both of the race's sheets, as callers check. */
+export function prewarmedB2Body(race: RaceId, direction: ActorDirection, pose: PlayerPose): HTMLCanvasElement | null | undefined {
+  return prewarmed.get(race)?.get(prewarmKey(direction, pose));
+}
+
+/** Lets the game share a pose it had to normalize itself, so idle prewarming skips it. */
+export function rememberB2Body(race: RaceId, direction: ActorDirection, pose: PlayerPose, canvas: HTMLCanvasElement | undefined): void {
+  prewarmed.get(race)?.set(prewarmKey(direction, pose), canvas ?? null);
+}
+
+/** The game has installed every body it needs; idle prewarming has no further use. */
+export function stopB2Prewarm(): void { prewarmStopped = true; }

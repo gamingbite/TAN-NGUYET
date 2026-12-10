@@ -1,3 +1,5 @@
+import type { ZoneId } from '../model/types';
+
 export type SoundCue = 'hit' | 'attack' | 'magic' | 'pickup' | 'craft' | 'level' | 'hurt' | 'quest' | 'mine' | 'dodge';
 
 /** Short synthesized feedback, owned by the project; no external sound files. */
@@ -10,7 +12,11 @@ export class SoundFeedback {
   private ambientGain: GainNode | null = null;
   private ambientZone = '';
 
-  unlock(): void {
+  /** Builds the (still suspended) audio graph ahead of time. Constructing an
+   * AudioContext can block the page for a few hundred milliseconds on some
+   * audio stacks, so the title screen does it while idle instead of during the
+   * "Bắt đầu" click. Nothing plays until unlock() resumes it from a gesture. */
+  prepare(): void {
     try {
       this.context ??= new AudioContext();
       if (!this.master) {
@@ -18,8 +24,12 @@ export class SoundFeedback {
         this.master.gain.value = this.muted ? 0 : this.volume;
         this.master.connect(this.context.destination);
       }
-      void this.context.resume().catch(() => undefined);
     } catch { /* The game remains playable if this device has no audio context. */ }
+  }
+
+  unlock(): void {
+    this.prepare();
+    try { void this.context?.resume().catch(() => undefined); } catch { /* No audio on this device. */ }
   }
 
   play(cue: SoundCue): void {
@@ -54,7 +64,7 @@ export class SoundFeedback {
   }
 
   /** Quiet original soundscape. The master gain also controls these voices. */
-  setAmbience(zone: 'town' | 'forest' | 'dungeon'): void {
+  setAmbience(zone: ZoneId): void {
     if (!this.context || !this.master || this.ambientZone === zone) return;
     this.stopAmbience();
     this.ambientZone = zone;

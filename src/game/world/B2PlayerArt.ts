@@ -3,8 +3,9 @@ import type { CharacterAppearance, ClassId, RaceId } from '../model/types';
 import type { ActorDirection, PlayerPose } from './textures';
 import { PLAYER_ANIMATION_POSES } from './PlayerAnimation';
 import { paintB2Layers } from './B2PlayerLayers';
+import type { ArmorAppearance } from './ArmorAppearance';
 import { B2_RACES, B2_DIRECTIONS, B2_NATIVE, b2PlayerPath, b2PlayerBackPath,
-  b2Canvas, b2Context, normalizeB2Body } from './B2PlayerSources';
+  b2Canvas, b2Context, normalizeB2Body, prewarmedB2Body, rememberB2Body, stopB2Prewarm } from './B2PlayerSources';
 
 /** 96 runtime outputs per race, curated from irregular body sheets plus
  * back-facing hurt/death/dodge sheets. Some body poses are reused or mirrored;
@@ -32,18 +33,24 @@ export function installB2PlayerArt(scene: Phaser.Scene): { installed: number; wa
       const back = scene.textures.exists(sourceKey(race, true))
         ? scene.textures.get(sourceKey(race, true)).getSourceImage() as HTMLImageElement : undefined;
       if (!back) warnings.push(`Thiếu ${b2PlayerBackPath(race)}; ba trạng thái nhìn sau dùng bộ dự phòng.`);
+      // Title-screen prewarming used these same two files; reuse only when the
+      // game also holds both, so a missing sheet keeps its original fallback.
+      const shared = Boolean(back);
       for (const direction of B2_DIRECTIONS) for (const pose of PLAYER_ANIMATION_POSES) {
-        const canvas = normalizeB2Body(image, race, direction, pose, back);
+        const ready = shared ? prewarmedB2Body(race, direction, pose) : undefined;
+        const canvas = ready === undefined ? normalizeB2Body(image, race, direction, pose, back) : ready ?? undefined;
+        if (shared && ready === undefined) rememberB2Body(race, direction, pose, canvas);
         if (canvas) installed.set(keyOf(race, direction, pose), canvas);
         else if (back || direction !== 'up') warnings.push(`Ô B2 trống: ${race}/${direction}/${pose}; giữ bộ dự phòng.`);
       }
     } catch (error) { warnings.push(`${race} B2: ${error instanceof Error ? error.message : String(error)}; giữ bộ dự phòng.`); }
   }
+  stopB2Prewarm();
   bases.set(scene.textures, installed);
   const result = { installed: installed.size, warnings }; resultCache.set(scene.textures, result); return result;
 }
 export function createB2PlayerTexture(scene: Phaser.Scene, key: string, appearance: CharacterAppearance, classId: ClassId,
-  armored: boolean, armed: boolean, direction: ActorDirection, pose: PlayerPose): boolean {
+  armored: ArmorAppearance, armed: boolean, direction: ActorDirection, pose: PlayerPose): boolean {
   const base = bases.get(scene.textures)?.get(keyOf(appearance.race, direction, pose)); if (!base) return false;
   if (scene.textures.exists(key)) return true;
   const canvas = b2Canvas(), context = b2Context(canvas); context.drawImage(base, 0, 0);

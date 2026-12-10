@@ -3,6 +3,9 @@ import type { CharacterAppearance, ClassId, RaceId } from '../model/types';
 import type { ActorDirection, PlayerPose } from './textures';
 import { ART_PALETTE } from './ArtManifest';
 import { loadB2PlayerArt, installB2PlayerArt, createB2PlayerTexture } from './B2PlayerArt';
+import { paintB2Layers } from './B2PlayerLayers';
+import { loadClericEquipment, installClericEquipment } from './ClericEquipment';
+import { armorAppearanceId, type ArmorAppearance } from './ArmorAppearance';
 
 /** Explicit source layout. Each race occupies two rows, with four independent
  * directions for every pose; equipment never comes from the base sheet. */
@@ -35,7 +38,7 @@ interface SourceFrame { canvas: HTMLCanvasElement; race: RaceId; direction: Acto
 const bases = new WeakMap<Phaser.Textures.TextureManager, Map<string, HTMLCanvasElement>>();
 const frameKey = (race: RaceId, direction: ActorDirection, pose: PlayerPose): string => `${race}-${direction}-${pose}`;
 const nativeHeight: Record<RaceId, number> = { human: 30, elf: 31, dwarf: 26, beast: 33 };
-const classCoats: Record<ClassId, string> = { civilian: '#7f7751', swordsman: '#536b71', mage: '#6f537c' };
+const classCoats: Record<ClassId, string> = { civilian: '#7f7751', swordsman: '#536b71', mage: '#6f537c', archer: '#456b48', cleric: '#e3d7b5' };
 
 function canvasOf(width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -54,6 +57,7 @@ function contextOf(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 /** Used in preload; installation falls back to the original procedural player
  * when loading fails, rather than changing the character or gameplay data. */
 export function loadPlayerArt(scene: Phaser.Scene): void {
+  loadClericEquipment(scene);
   loadB2PlayerArt(scene);
   if (!scene.textures.exists(SOURCE_KEY)) scene.load.image(SOURCE_KEY, PLAYER_ART.path);
 }
@@ -90,6 +94,7 @@ function extract(image: CanvasImageSource, width: number, height: number, race: 
 /** Normalize a complete race together. Every pose uses the same crop and scale;
  * moving a hand cannot resize or re-center its body between animation frames. */
 export function installPlayerArt(scene: Phaser.Scene): { installed: number; warnings: string[] } {
+  installClericEquipment(scene);
   const b2 = installB2PlayerArt(scene);
   const retained = bases.get(scene.textures);
   if (retained) return { installed: b2.installed || retained.size, warnings: b2.warnings };
@@ -195,7 +200,8 @@ function customize(context: CanvasRenderingContext2D, appearance: CharacterAppea
   context.putImageData(image, 0, 0);
 }
 
-function paintLayers(context: CanvasRenderingContext2D, appearance: CharacterAppearance, classId: ClassId, armored: boolean, armed: boolean, direction: ActorDirection, pose: PlayerPose): void {
+function paintLayers(context: CanvasRenderingContext2D, appearance: CharacterAppearance, classId: ClassId, armor: ArmorAppearance, armed: boolean, direction: ActorDirection, pose: PlayerPose): void {
+  const armorId = armorAppearanceId(armor), armored = armorId !== null, ward = armorId === 'ward-armor';
   const dwarf = appearance.race === 'dwarf';
   const hair = appearance.hairColor, skin = appearance.skinColor;
   const color = (hex: string, factor: number): string => `rgb(${rgb(hex).map(component => Math.min(255, Math.round(component * factor))).join(',')})`;
@@ -214,13 +220,18 @@ function paintLayers(context: CanvasRenderingContext2D, appearance: CharacterApp
   }
   if (armored) {
     const torso = dwarf ? 14 : 16;
-    draw('#344851', profile ? 6 : 5, torso, profile ? 13 : 15, dwarf ? 11 : 9);
-    draw(direction === 'up' ? '#637e86' : '#80959a', profile ? 8 : 7, torso, profile ? 9 : 11, dwarf ? 9 : 7);
-    draw('#b8c5b6', profile && right ? 13 : 8, torso + 1, 3, dwarf ? 7 : 5);
-    draw('#526b75', profile && right ? 8 : 14, torso + 1, 2, dwarf ? 8 : 6);
+    draw(ward ? '#4f3c66' : '#344851', profile ? 6 : 5, torso, profile ? 13 : 15, dwarf ? 11 : 9);
+    draw(ward ? '#8b71a0' : direction === 'up' ? '#637e86' : '#80959a', profile ? 8 : 7, torso, profile ? 9 : 11, dwarf ? 9 : 7);
+    draw(ward ? '#e1c891' : '#b8c5b6', profile && right ? 13 : 8, torso + 1, 3, dwarf ? 7 : 5);
+    draw(ward ? '#6b4e82' : '#526b75', profile && right ? 8 : 14, torso + 1, 2, dwarf ? 8 : 6);
     draw('#c6b27a', profile ? 7 : 6, 24, profile ? 11 : 13, 2);
-    draw('#6f858b', profile ? right ? 14 : 7 : 4, torso - 1, 5, 3);
-    if (!profile) draw('#6f858b', 17, torso - 1, 5, 3);
+    draw(ward ? '#9c83ad' : '#6f858b', profile ? right ? 14 : 7 : 4, torso - 1, 5, 3);
+    if (!profile) draw(ward ? '#9c83ad' : '#6f858b', 17, torso - 1, 5, 3);
+    if (ward) {
+      const sealX = profile ? right ? 13 : 10 : 12;
+      draw('#e1c891', sealX, torso + 2, 1, 3);
+      draw('#e1c891', sealX - 1, torso + 3, 3, 1);
+    }
   }
   // Hairstyles remain real character choices, layered after armor for the back
   // view. All rectangles use the procedural native coordinates and foot anchor.
@@ -267,7 +278,7 @@ function paintLayers(context: CanvasRenderingContext2D, appearance: CharacterApp
 
 /** Return false to keep the existing procedural generator. No physics, naming,
  * state timing, or save data changes accompany the raster texture replacement. */
-export function createRasterPlayerTexture(scene: Phaser.Scene, key: string, appearance: CharacterAppearance, classId: ClassId, armored: boolean, armed: boolean, direction: ActorDirection, pose: PlayerPose): boolean {
+export function createRasterPlayerTexture(scene: Phaser.Scene, key: string, appearance: CharacterAppearance, classId: ClassId, armored: ArmorAppearance, armed: boolean, direction: ActorDirection, pose: PlayerPose): boolean {
   if (createB2PlayerTexture(scene, key, appearance, classId, armored, armed, direction, pose)) return true;
   const legacyPose: PlayerPose = pose.startsWith('walk') ? pose === 'walk1' || pose === 'walk3' ? 'walk1' : 'walk2' : pose.startsWith('attack') ? 'attack' : 'idle';
   const base = bases.get(scene.textures)?.get(frameKey(appearance.race, direction, legacyPose));
@@ -276,8 +287,14 @@ export function createRasterPlayerTexture(scene: Phaser.Scene, key: string, appe
   const canvas = canvasOf(PLAYER_ART.width, PLAYER_ART.height);
   const context = contextOf(canvas);
   context.drawImage(base, 0, 0);
-  customize(context, appearance, classId);
-  paintLayers(context, appearance, classId, armored, armed, direction, pose);
+  if (classId === 'archer' || classId === 'cleric') {
+    // Reuse legacy body poses if B2 is missing, retaining actual equipment
+    // and the same appearance/loadout layers used by the primary renderer.
+    paintB2Layers(context, appearance, classId, armored, armed, direction, pose);
+  } else {
+    customize(context, appearance, classId);
+    paintLayers(context, appearance, classId, armored, armed, direction, pose);
+  }
   const texture = scene.textures.addCanvas(key, canvas);
   if (!texture) return false;
   texture.setFilter(Phaser.Textures.FilterMode.NEAREST);

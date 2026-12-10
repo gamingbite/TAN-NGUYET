@@ -1,4 +1,7 @@
-import type { DecorationDefinition, RectDefinition, ZoneDefinition, ZoneId } from '../model/types';
+import type { DecorationDefinition, RectDefinition, RuntimeZoneId, ZoneDefinition, ZoneId } from '../model/types';
+import { WATCHTOWER_ZONE } from './watchtower';
+import { MARSH_ZONE } from './marsh';
+import { MUDCAVE_ZONE } from './mudcave';
 
 // Handcrafted demo layouts. Rectangles use their top-left corner; sprites and
 // interaction points use their centre. These coordinates are content prototypes.
@@ -45,7 +48,20 @@ const forestTrees = trees([
   [602, 252], [690, 310], [770, 296], [610, 344],
 ]);
 
-export const ZONES: Record<ZoneId, ZoneDefinition> = {
+// V02-05: a short clearing-to-ruins route. Trees keep the existing14×16
+// trunk rule; old forest geometry is deliberately not opened or rearranged.
+const ruinsTrees = trees([
+  [48, 50], [112, 54], [182, 50], [250, 52], [320, 48], [390, 50], [460, 52], [530, 50], [600, 48], [884, 50],
+  [48, 140], [150, 142], [242, 150], [336, 142], [422, 142], [500, 142], [924, 150],
+  [48, 236], [160, 242], [254, 250], [344, 240], [428, 250], [924, 242],
+  [48, 334], [158, 338], [236, 338], [352, 344], [448, 330], [924, 342],
+  [48, 580], [140, 578], [224, 582], [310, 584], [396, 582], [480, 582], [568, 580],
+  [652, 582], [740, 580], [828, 582], [916, 580], [720, 450], [812, 454], [888, 450], [628, 530],
+]);
+const ruinsPillars: DecorationDefinition[] = [[660, 96], [884, 96], [660, 328], [884, 328], [444, 302], [472, 460]]
+  .map(([x, y]) => ({ kind: 'pillar', x, y }));
+
+export const ZONES: Record<RuntimeZoneId, ZoneDefinition> = {
   town: {
     id: 'town', name: 'Thị trấn Tro Tàn', subtitle: 'Một mái nhà dưới vầng trăng tàn',
     width: 960, height: 640, spawn: { x: 480, y: 400 }, background: 0x293c31,
@@ -94,6 +110,7 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       { kind: 'flower', x: 692, y: 250 }, { kind: 'flower', x: 590, y: 396 },
     ],
     objects: [
+      { id: 'inn', kind: 'inn', name: 'Quán trọ · Hộ vệ lữ hành', x: 510, y: 572 },
       { id: 'elder', kind: 'npc', role: 'elder', name: 'Trưởng làng An', x: 480, y: 213, nightX: 480, nightY: 582 },
       { id: 'trainer', kind: 'npc', role: 'trainer', name: 'Sư phụ Dạ', x: 276, y: 324, nightX: 452, nightY: 578 },
       { id: 'forge', kind: 'npc', role: 'forge', name: 'Thợ rèn Lâm', x: 186, y: 502, nightX: 508, nightY: 583 },
@@ -152,6 +169,7 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       { id: 'forest-herb-1', kind: 'herb', name: 'Nguyệt thảo', x: 312, y: 432 },
       { id: 'forest-herb-2', kind: 'herb', name: 'Nguyệt thảo', x: 655, y: 470 },
       { id: 'forest-dungeon', kind: 'exit', name: 'Cửa Hầm mộ Tàn Nguyệt', x: 884, y: 120, target: 'dungeon', spawnX: 80, spawnY: 500 },
+      { id: 'forest-ruins', kind: 'exit', name: 'Lối tới Di tích Nguyệt Thực', x: 532, y: 112, target: 'ruins', spawnX: 96, spawnY: 500 },
     ],
     enemies: [
       { id: 'forest-slime-1', kind: 'slime', x: 275, y: 408 },
@@ -218,4 +236,123 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       { id: 'moon-warden', kind: 'boss', x: 780, y: 180 },
     ],
   },
+  ruins: {
+    id: 'ruins', name: 'Di tích Nguyệt Thực', subtitle: 'Dấu chân lạc nhịp bên những cột phù văn',
+    width: 960, height: 640, spawn: { x: 96, y: 500 }, background: 0x203330,
+    paths: [
+      { x: 40, y: 460, width: 320, height: 80 },
+      { x: 288, y: 348, width: 88, height: 192 },
+      { x: 344, y: 352, width: 200, height: 80 },
+      { x: 504, y: 240, width: 80, height: 176 },
+      { x: 536, y: 176, width: 160, height: 80 },
+      { x: 624, y: 64, width: 288, height: 304 },
+    ],
+    obstacles: [
+      { x: 0, y: 0, width: 960, height: 16 }, { x: 0, y: 624, width: 960, height: 16 },
+      { x: 0, y: 16, width: 16, height: 608 }, { x: 944, y: 16, width: 16, height: 608 },
+      ...trunks(ruinsTrees),
+      // Only the narrow stone bases block; neither canopy nor altar is solid.
+      ...ruinsPillars.map(({ x, y }) => ({ x: x - 8, y: y + 9, width: 16, height: 14 })),
+    ],
+    decorations: [
+      ...ruinsTrees, ...ruinsPillars,
+      { kind: 'rock', x: 768, y: 100, variant: 77 },
+      { kind: 'bush', x: 192, y: 454 }, { kind: 'bush', x: 380, y: 548 },
+      { kind: 'bush', x: 598, y: 394 }, { kind: 'flower', x: 120, y: 550 },
+      { kind: 'flower', x: 592, y: 206 }, { kind: 'flower', x: 832, y: 396 },
+    ],
+    objects: [
+      { id: 'ruins-forest', kind: 'exit', name: 'Trở về Rừng Vọng Nguyệt', x: 64, y: 500, target: 'forest', spawnX: 532, spawnY: 168 },
+      { id: 'ruins-mistlands', kind: 'exit', name: 'Đường tới trại Tro Sương', x: 552, y: 500, target: 'mistlands', spawnX: 112, spawnY: 500 },
+    ],
+    enemies: [
+      { id: 'ruins-wolf-1', kind: 'wolf', variant: 'mutant', x: 312, y: 500 },
+      { id: 'ruins-wolf-2', kind: 'wolf', variant: 'mutant', x: 420, y: 400 },
+      { id: 'ruins-wolf-3', kind: 'wolf', variant: 'mutant', x: 560, y: 300 },
+      { id: 'ruins-boss', kind: 'boss', variant: 'eclipse', x: 768, y: 184 },
+    ],
+  },
+  mistlands: {
+    id: 'mistlands', name: 'Tro Sương', subtitle: 'Trại khảo cứu giữa những dấu khắc im lặng',
+    width: 960, height: 640, spawn: { x: 144, y: 500 }, background: 0x283d37,
+    // V03-02 blockout: existing forest terrain and existing props only. The
+    // camp uses a broad clearing; the V03-04 tower exit keeps its own gate.
+    paths: [
+      { x: 32, y: 400, width: 224, height: 176 },
+      { x: 112, y: 468, width: 256, height: 64 },
+      { x: 304, y: 256, width: 64, height: 276 },
+      { x: 304, y: 272, width: 304, height: 64 },
+      { x: 544, y: 112, width: 64, height: 224 },
+      { x: 576, y: 112, width: 304, height: 64 },
+      { x: 576, y: 304, width: 240, height: 64 },
+      { x: 752, y: 304, width: 64, height: 224 },
+      { x: 608, y: 464, width: 208, height: 64 },
+    ],
+    obstacles: [
+      { x: 0, y: 0, width: 960, height: 16 }, { x: 0, y: 624, width: 960, height: 16 },
+      { x: 0, y: 16, width: 16, height: 608 }, { x: 944, y: 16, width: 16, height: 608 },
+      { x: 256, y: 336, width: 48, height: 48 },
+      { x: 424, y: 200, width: 48, height: 64 },
+      { x: 480, y: 416, width: 64, height: 48 },
+      { x: 720, y: 192, width: 48, height: 48 },
+    ],
+    decorations: [
+      // The four stone clusters mark the authored blocker footprints using
+      // accepted rock art; placement adds no collision beyond obstacles above.
+      { kind: 'rock', x: 272, y: 350 }, { kind: 'rock', x: 288, y: 350 },
+      { kind: 'rock', x: 272, y: 372 }, { kind: 'rock', x: 288, y: 372 },
+      { kind: 'rock', x: 440, y: 212 }, { kind: 'rock', x: 456, y: 212 },
+      { kind: 'rock', x: 440, y: 232 }, { kind: 'rock', x: 456, y: 232 },
+      { kind: 'rock', x: 440, y: 252 }, { kind: 'rock', x: 456, y: 252 },
+      { kind: 'rock', x: 492, y: 430 }, { kind: 'rock', x: 512, y: 430 }, { kind: 'rock', x: 532, y: 430 },
+      { kind: 'rock', x: 492, y: 452 }, { kind: 'rock', x: 512, y: 452 }, { kind: 'rock', x: 532, y: 452 },
+      { kind: 'rock', x: 736, y: 206 }, { kind: 'rock', x: 752, y: 206 },
+      { kind: 'rock', x: 736, y: 228 }, { kind: 'rock', x: 752, y: 228 },
+      { kind: 'torch', x: 80, y: 430 }, { kind: 'torch', x: 224, y: 430 },
+      { kind: 'fence', x: 72, y: 566 }, { kind: 'fence', x: 216, y: 566 },
+      { kind: 'bush', x: 104, y: 390 }, { kind: 'bush', x: 232, y: 594 },
+      { kind: 'bush', x: 384, y: 224 }, { kind: 'bush', x: 656, y: 392 },
+      { kind: 'flower', x: 176, y: 548 }, { kind: 'flower', x: 388, y: 550 },
+    ],
+    objects: [
+      // Dedicated body/portrait comes in V03-07. The scene explicitly reuses
+      // existing npc-alchemy art for this fixed-position research NPC for now.
+      { id: 'researcher', kind: 'npc', role: 'researcher', name: 'Nhà khảo cứu An Nhiên', x: 192, y: 448, nightX: 192, nightY: 448 },
+      { id: 'mistlands-ruins', kind: 'exit', name: 'Trở về Di tích Nguyệt Thực', x: 48, y: 500, target: 'ruins', spawnX: 552, spawnY: 560 },
+      { id: 'mark-west', kind: 'chapter-mark', name: 'Dấu khắc phía tây', x: 336, y: 288 },
+      { id: 'mark-north', kind: 'chapter-mark', name: 'Dấu khắc phía bắc', x: 576, y: 144 },
+      { id: 'mark-east', kind: 'chapter-mark', name: 'Dấu khắc phía đông', x: 784, y: 336 },
+      { id: 'rift-north', kind: 'chapter-rift', name: 'Khe sương phía bắc', x: 640, y: 272 },
+      { id: 'rift-south', kind: 'chapter-rift', name: 'Khe sương phía nam', x: 656, y: 496 },
+      { id: 'mistlands-watchtower', kind: 'exit', name: 'Cửa Tháp Vọng Nguyệt', x: 848, y: 112, target: 'watchtower', spawnX: 96, spawnY: 500 },
+      // V04-03: one added gate on the south rim; no existing collider or object moved.
+      { id: 'mistlands-marsh', kind: 'exit', name: 'Lối xuống Đầm Nguyệt Lắng', x: 784, y: 584, target: 'marsh', spawnX: 480, spawnY: 112 },
+    ],
+    enemies: [],
+  },
+  watchtower: WATCHTOWER_ZONE,
+  marsh: MARSH_ZONE,
+  mudcave: MUDCAVE_ZONE,
 };
+
+/** Save previews also name zones whose runtime content is still being built. */
+export const ZONE_NAMES: Record<ZoneId, string> = {
+  town: ZONES.town.name,
+  forest: ZONES.forest.name,
+  dungeon: ZONES.dungeon.name,
+  ruins: ZONES.ruins.name,
+  mistlands: ZONES.mistlands.name,
+  watchtower: ZONES.watchtower.name,
+  marsh: ZONES.marsh.name,
+  mudcave: ZONES.mudcave.name,
+};
+
+export function isRuntimeZone(zone: ZoneId): zone is RuntimeZoneId {
+  return Object.hasOwn(ZONES, zone);
+}
+
+/** Unbuilt zones never acquire a placeholder map or silently move a player. */
+export function getZone(zone: ZoneId): ZoneDefinition {
+  if (!isRuntimeZone(zone)) throw new Error(`${ZONE_NAMES[zone]} đang phát triển; chưa thể vào khu vực này.`);
+  return ZONES[zone];
+}
