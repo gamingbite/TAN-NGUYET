@@ -100,10 +100,10 @@ test('the published repository prefix loads real art and preserves a played char
   expect((await request.get(`${siteURL}assets/atlases/`)).status()).toBe(404);
   expect((await request.get(`${siteURL}%2e%2e%5cpackage.json`)).status()).toBe(404);
 
-  const titleImage = page.waitForResponse(response => new URL(response.url()).pathname === `${prefix}assets/ui/title_landscape_v1.png`);
+  const titleImage = page.waitForResponse(response => new URL(response.url()).pathname === `${prefix}assets/ui/title_landscape_forge_v2.png`);
   await page.goto(siteURL);
   expect((await titleImage).status()).toBe(200);
-  expect(await page.locator('#app').evaluate(node => getComputedStyle(node).backgroundImage)).toContain(`${prefix}assets/ui/title_landscape_v1.png`);
+  expect(await page.locator('#app').evaluate(node => getComputedStyle(node).backgroundImage)).toContain(`${prefix}assets/ui/title_landscape_forge_v2.png`);
   for (const race of ['human', 'elf', 'dwarf', 'beast']) {
     await page.locator('#race').selectOption(race);
     await expect(page.locator('#character-portrait img.b2-portrait')).toHaveAttribute('data-race', race);
@@ -122,11 +122,11 @@ test('the published repository prefix loads real art and preserves a played char
   await expect(page.locator('#game')).toHaveAttribute('data-art-warnings', '0');
   await expect(page.locator('#hud-avatar img.b2-portrait')).toBeVisible();
   const expectedSheets = [
-    ...WORLD_ART_SHEETS.map(sheet => sheet.path.split('/').at(-1)!),
-    'player_bases_v1.png',
-    ...['human', 'elf', 'dwarf', 'beast'].flatMap(race => [`player_${race}_b2.png`, `player_${race}_b2_back.png`]),
+    ...WORLD_ART_SHEETS.map(sheet => sheet.path),
+    'assets/atlases/player_bases_v1.png',
+    ...['human', 'elf', 'dwarf', 'beast'].flatMap(race => [`assets/atlases/player_${race}_b2.png`, `assets/atlases/player_${race}_b2_back.png`]),
   ];
-  for (const sheet of expectedSheets) expect(pngResponses.get(`${prefix}assets/atlases/${sheet}`), sheet).toBe(200);
+  for (const sheet of expectedSheets) expect(pngResponses.get(`${prefix}${sheet}`), sheet).toBe(200);
   if (process.env.CI) console.log('Deployment check: game and all world/player sheets ready');
 
   const startX = Number(await page.locator('#game').getAttribute('data-px'));
